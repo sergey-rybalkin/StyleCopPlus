@@ -18,9 +18,6 @@ on:
         type: boolean
         default: true
 
-permissions:
-  contents: write
-
 env:
   DEFAULT_BRANCH: master
   TAG_PREFIX: v
@@ -28,6 +25,9 @@ env:
 jobs:
   publish:
     runs-on: windows-latest
+    permissions:
+      contents: read
+      id-token: write
 
     steps:
       - name: Checkout repository
@@ -47,12 +47,23 @@ jobs:
       - name: Pack NuGet package
         run: dotnet pack ./src/StyleCopPlus/StyleCopPlus.csproj --configuration Release
 
+      - name: Authenticate to NuGet.org
+        id: nuget-login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
       - name: Publish NuGet package
-        run: dotnet nuget push **/*.nupkg -k ${{ secrets.NUGET_API_KEY }} -s
-          https://api.nuget.org/v3/index.json --skip-duplicate
+        env:
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+        run: >-
+          dotnet nuget push '**/*.nupkg' --api-key "$env:NUGET_API_KEY"
+          --source https://api.nuget.org/v3/index.json --skip-duplicate
 
   release:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout default branch
