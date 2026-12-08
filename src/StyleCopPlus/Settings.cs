@@ -9,7 +9,7 @@ namespace StyleCopPlus
     {
         // Avoid dependencies on JSON libraries by using regular expressions based settings parser.          
         private static readonly Regex LineLengthExpression =
-            new Regex(@"""maxLineLength""\D+(\d+)", RegexOptions.Compiled);
+            new Regex(@"""maxLineLength""\s*:\s*([0-9]+)\s*(?=[,}/]|$)", RegexOptions.Compiled);
 
         private static readonly Regex FileLengthExpression =
             new Regex(@"""maxFileLength""\D+(\d+)", RegexOptions.Compiled);
@@ -31,7 +31,13 @@ namespace StyleCopPlus
         /// <summary>
         /// Gets or sets maximum code line length for SP2100 rule.
         /// </summary>
-        public int SP2100MaxLineLength { get; set; }
+        public int SP2100MaxLineLength
+        {
+            get => SP2100MaxLineLengthOverride ?? SP2100MaxLineLengthDefault;
+            set => SP2100MaxLineLengthOverride = value;
+        }
+
+        internal int? SP2100MaxLineLengthOverride { get; private set; }
 
         /// <summary>
         /// Gets or sets maximum number of lines in file.
@@ -55,7 +61,6 @@ namespace StyleCopPlus
         {
             return new Settings()
             {
-                SP2100MaxLineLength = SP2100MaxLineLengthDefault,
                 SP2103MaxFileLength = SP2103MaxFileLengthDefault,
                 SP2102MaxPropertyAccessorLength = SP2102MaxPropertyAccessorLengthDefault,
                 SP2101MaxMethodLength = SP2101MaxMethodLengthDefault
@@ -79,10 +84,10 @@ namespace StyleCopPlus
                     return defaultValue;
             }
 
-            retVal.SP2100MaxLineLength = ExtractConfigurationValue(
-                settings,
-                LineLengthExpression,
-                SP2100MaxLineLengthDefault);
+            Match lineLengthMatch = LineLengthExpression.Match(settings);
+            if (lineLengthMatch.Success && int.TryParse(lineLengthMatch.Groups[1].Value, out int lineLength))
+                retVal.SP2100MaxLineLengthOverride = lineLength;
+
             retVal.SP2101MaxMethodLength = ExtractConfigurationValue(
                 settings,
                 MethodLengthExpression,

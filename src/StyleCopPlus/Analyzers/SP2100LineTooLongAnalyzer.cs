@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Globalization;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Text;
@@ -30,8 +31,6 @@ namespace StyleCopPlus.Analyzers
             isEnabledByDefault: true,
             description: string.Format(Description, Settings.SP2100MaxLineLengthDefault));
 
-        private int _lineLengthLimit = Settings.SP2100MaxLineLengthDefault;
-
         /// <summary>
         /// Gets a set of descriptors for the diagnostics that this analyzer is capable of producing.
         /// </summary>
@@ -47,28 +46,39 @@ namespace StyleCopPlus.Analyzers
         /// <param name="settings">Options for controlling the operation.</param>
         protected override void Register(CompilationStartAnalysisContext context, Settings settings)
         {
-            _lineLengthLimit = settings.SP2100MaxLineLength;
-            context.RegisterSyntaxTreeAction(HandleSyntaxTree);
+            int? lineLengthOverride = settings.SP2100MaxLineLengthOverride;
+            context.RegisterSyntaxTreeAction(ctx => HandleSyntaxTree(ctx, lineLengthOverride));
         }
 
-        private void HandleSyntaxTree(SyntaxTreeAnalysisContext context)
+        private static int GetEditorConfigLineLength(SyntaxTreeAnalysisContext context)
+        {
+            AnalyzerConfigOptions options = context.Options.AnalyzerConfigOptionsProvider.GetOptions(context.Tree);
+            if (options.TryGetValue("max_line_length", out string value) &&
+                int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int limit) && limit > 0)
+                return limit;
+
+            return Settings.SP2100MaxLineLengthDefault;
+        }
+
+        private static void HandleSyntaxTree(SyntaxTreeAnalysisContext context, int? lineLengthOverride)
         {
             SourceText text;
             if (!context.Tree.TryGetText(out text))
                 return;
 
+            int lineLengthLimit = lineLengthOverride ?? GetEditorConfigLineLength(context);
             foreach (TextLine line in text.Lines)
             {
                 TextSpan lineSpan = line.Span;
 
                 // Visual length can exceed lineSpan.Length if it has tab symbols. Assume that user does not
                 // use tabs and there is another rule that validates this.
-                if (lineSpan.Length <= _lineLengthLimit)
+                if (lineSpan.Length <= lineLengthLimit)
                     continue;
 
                 Location location = Location.Create(context.Tree, lineSpan);
                 context.ReportDiagnostic(
-                    Diagnostic.Create(Rule, location, _lineLengthLimit, lineSpan.Length));
+                    Diagnostic.Create(Rule, location, lineLengthLimit, lineSpan.Length));
             }
         }
     }

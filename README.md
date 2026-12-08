@@ -19,7 +19,7 @@ This project is available as a NuGet package. Visual Studio extension is no long
  - SP1003 (Separate return with empty line) - validates that return statement in block is separated with empty line.
  - SP1004 (Return statement should be on its own line) - validates that return statement is the only statement on the line.
  - SP1131 (Unsafe Condition Analyzer) - validates that constant pattern matching is used instead of `==` operator to avoid typos like `if (flag = true)`, also suggests using negated not pattern instead of `!=` operator.
- - SP2100 (Line Too Long Analyzer) - validates that code lines do not exceed 110 symbols.
+ - SP2100 (Line Too Long Analyzer) - validates that code lines do not exceed the configured length.
  - SP2101 (Method Too Long Analyzer) - validates that methods length do not exceed 50 lines.
  - SP2102 (Property Too Long Analyzer) - validates that property accessors do not exceed 40 lines.
  - SP2103 (File Too Long Analyzer) - validates that files length do not exceed 400 lines.
@@ -34,6 +34,10 @@ to the end of the file:
         "maxPropertyAccessorLength": 40,
         "maxMethodLength": 50
     }
+
+For SP2100, an explicit `maxLineLength` in `stylecop.json` takes precedence. Otherwise, SP2100 uses the
+positive integer `max_line_length` from the applicable `.editorconfig` section for each source file.
+If that setting is missing, unset, or invalid, SP2100 uses 110 characters.
 
 ## Refactorings
 
